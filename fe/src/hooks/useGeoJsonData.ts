@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 export const useGeoJsonData = () => {
   const { data, isLoading, error, refetch } = useQuery({ 
     queryKey: ['geoJsonData'], 
-    queryFn: geoJsonApi.getGeoJsonData,
+    queryFn: () => geoJsonApi.getMixedGeoJsonData(500), // Get 500 features with mixed geometry types (70% points, 30% polygons)
     enabled: true // Fetch automatically when component mounts
   });
 
