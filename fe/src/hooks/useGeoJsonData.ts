@@ -1,35 +1,62 @@
-import { useQuery } from '@tanstack/react-query';
-import { geoJsonApi } from '@/services/axios';
-import { useEffect } from 'react';
+import { useWebSocket } from './useWebSocket';
+import { useEffect, useState } from 'react';
 
 export const useGeoJsonData = () => {
-  const { data, isLoading, error, refetch } = useQuery({ 
-    queryKey: ['geoJsonData'], 
-    queryFn: () => geoJsonApi.getMixedGeoJsonData(500), // Get 500 features with mixed geometry types (70% points, 30% polygons)
-    enabled: true // Fetch automatically when component mounts
-  });
+  const { 
+    geoJsonData, 
+    streamStatus, 
+    isConnected, 
+    requestAllData, 
+    requestMixedData, 
+    hasData 
+  } = useWebSocket();
+  
+  const [dataMode, setDataMode] = useState<'preview' | 'all'>('preview');
 
-  // Extract the actual GeoJSON data from the axios response
-  const geoJsonData = data?.data || null;
+  // Auto-request preview data when connected
+  useEffect(() => {
+    if (isConnected && dataMode === 'preview') {
+      requestMixedData(1000); // Start with 1000 mixed features
+    }
+  }, [isConnected, dataMode, requestMixedData]);
+
+  // Function to load all data
+  const loadAllData = () => {
+    setDataMode('all');
+    requestAllData();
+  };
+
+  // Function to load preview data
+  const loadPreviewData = () => {
+    setDataMode('preview');
+    requestMixedData(1000);
+  };
   
   // Debug logging
   useEffect(() => {
     if (geoJsonData) {
       console.log(`GeoJSON Data loaded: ${geoJsonData.features?.length} features`);
+      if (streamStatus.isStreaming) {
+        console.log(`Progress: ${streamStatus.progress}% (${streamStatus.loadedFeatures}/${streamStatus.totalFeatures})`);
+      }
     }
-  }, [geoJsonData]);
+  }, [geoJsonData, streamStatus]);
 
   useEffect(() => {
-    if (error) {
-      console.error('GeoJSON fetch error:', error);
+    if (streamStatus.error) {
+      console.error('GeoJSON stream error:', streamStatus.error);
     }
-  }, [error]);
+  }, [streamStatus.error]);
   
   return {
     geoJsonData,
-    isLoading,
-    error,
-    refetch,
-    hasData: !!geoJsonData
+    isLoading: streamStatus.isStreaming,
+    error: streamStatus.error,
+    streamStatus,
+    hasData,
+    dataMode,
+    loadAllData,
+    loadPreviewData,
+    isConnected
   };
 };

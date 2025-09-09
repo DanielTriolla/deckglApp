@@ -3,10 +3,9 @@ import { BitmapLayer, PathLayer, PickingInfo, PolygonLayer, ScatterplotLayer, Ti
 import { ARCGIS_BASEMAP_URL, ARCGIS_LABELS_URL } from '@/constants/arcgis/arcgisMaps';
 import { SAMPLE_POINTS, SAMPLE_POLYGONS, SAMPLE_POLYLINES } from '@/constants/samples/samplePoints';
 import { hexToRgb } from '@/lib/utils';
-import { useGeoJsonData } from './useGeoJsonData';
 
-export const useLayers = () => {
-  const { geoJsonData, hasData } = useGeoJsonData();
+export const useLayers = (geoJsonDataHook: ReturnType<typeof import('./useGeoJsonData').useGeoJsonData>) => {
+  const { geoJsonData, hasData } = geoJsonDataHook;
   
   const onClick = useCallback((info: PickingInfo): void => {
     if (info.object) {
@@ -107,16 +106,23 @@ export const useLayers = () => {
           pointType: 'circle',
           lineWidthScale: 20,
           lineWidthMinPixels: 2,
+          // Optimized for performance with large datasets
           getFillColor: (d: any) => hexToRgb(d.properties.color || '#FF6B6B', 200),
           getLineColor: (d: any) => hexToRgb(d.properties.color || '#FF6B6B', 255),
           getRadius: (d: any) => d.properties.size ? d.properties.size * 10 : 100,
           getLineWidth: () => 2,
-          autoHighlight: true,
+          autoHighlight: false, // Disable for better performance with large datasets
           onClick: onClick,
+          // Performance optimizations
+          highlightColor: [255, 255, 255, 128],
+          parameters: {
+            depthTest: false, // Better performance for 2D data
+          },
+          // Update triggers optimized
           updateTriggers: {
-            getFillColor: [geoJsonData],
-            getLineColor: [geoJsonData],
-            getRadius: [geoJsonData],
+            getFillColor: [geoJsonData?.features?.length],
+            getLineColor: [geoJsonData?.features?.length],
+            getRadius: [geoJsonData?.features?.length],
           }
         })
       );
